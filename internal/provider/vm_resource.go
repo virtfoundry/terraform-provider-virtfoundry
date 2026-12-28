@@ -154,7 +154,7 @@ func (r *vmResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *r
 			},
 			"expose_ssh": schema.BoolAttribute{
 				Optional:            true,
-				MarkdownDescription: "Expose VM SSH via a Kubernetes NodePort Service.",
+				MarkdownDescription: "Expose VM SSH via a Kubernetes NodePort Service. If that fails when the VM is created, apply warns and a later apply tries again.",
 			},
 			"ssh_node_port": schema.Int64Attribute{
 				Optional: true,
@@ -234,32 +234,41 @@ func (r *vmResource) Create(ctx context.Context, req resource.CreateRequest, res
 		resp.Diagnostics.AddError("Create VM failed", err.Error())
 		return
 	}
+	name := vm.Name
 
-	// The API always starts a new VM, so "stopped" is only reached by stopping it afterwards.
-	vm, err = r.client.WaitForVMState(ctx, tenantID, vm.Name, "running", 15*time.Minute)
+	// The VM exists from here on: an error below must not leave it out of the state. The API always
+	// starts a new VM, so "stopped" is only reached by stopping it afterwards.
+	created := vmToModel(vm, plan, nil)
+	created.DesiredState = types.StringValue("running")
+	resp.Diagnostics.Append(resp.State.Set(ctx, created)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	vm, err = r.client.WaitForVMState(ctx, tenantID, name, "running", 15*time.Minute)
 	if err != nil {
 		resp.Diagnostics.AddError("Wait for VM state failed", err.Error())
 		return
 	}
 
+	// Before stopping the VM: the API needs its IP to expose SSH. An error here would taint the VM
+	// and the next apply would recreate it, so it is a warning. Read reports SSH as not exposed and
+	// the next apply tries again.
+	sshInfo, diags := r.ensureSSH(ctx, tenantID, name, plan, vmModel{})
+	for _, d := range diags {
+		resp.Diagnostics.AddWarning(d.Summary(), d.Detail()+"\n\nThe VM was created. If SSH is not exposed, a later apply tries again.")
+	}
+
 	if desired == "stopped" {
-		vm, err = r.client.StopVM(ctx, tenantID, vm.Name)
-		if err != nil {
+		if _, err = r.client.StopVM(ctx, tenantID, name); err != nil {
 			resp.Diagnostics.AddError("Stop VM after create failed", err.Error())
 			return
 		}
-		vm, err = r.client.WaitForVMState(ctx, tenantID, vm.Name, "stopped", 5*time.Minute)
+		vm, err = r.client.WaitForVMState(ctx, tenantID, name, "stopped", 5*time.Minute)
 		if err != nil {
 			resp.Diagnostics.AddError("Wait for stopped state failed", err.Error())
 			return
 		}
-	}
-
-	// The VM exists at this point: failing here would leave it out of the state. The next refresh
-	// reads the SSH details again.
-	sshInfo, diags := r.readSSHInfo(ctx, tenantID, vm.Name, plan.ExposeSSH)
-	for _, d := range diags {
-		resp.Diagnostics.AddWarning(d.Summary(), d.Detail())
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, vmToModel(vm, plan, sshInfo))...)
@@ -294,7 +303,12 @@ func (r *vmResource) Read(ctx context.Context, req resource.ReadRequest, resp *r
 	}
 
 	sshInfo, _ := r.client.GetVMSSH(ctx, tenantID, state.Name.ValueString())
-	resp.Diagnostics.Append(resp.State.Set(ctx, vmToModel(vm, state, sshInfo))...)
+	model := vmToModel(vm, state, sshInfo)
+	// Plan the exposure again when it is missing. Without an IP (stopped VM) the API cannot expose SSH.
+	if sshInfo != nil && !sshInfo.Exposed && sshInfo.VMIP != "" && state.ExposeSSH.ValueBool() {
+		model.ExposeSSH = types.BoolValue(false)
+	}
+	resp.Diagnostics.Append(resp.State.Set(ctx, model)...)
 }
 
 func (r *vmResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
@@ -396,22 +410,92 @@ func (r *vmResource) Delete(ctx context.Context, req resource.DeleteRequest, res
 			return
 		}
 		resp.Diagnostics.AddError("Delete VM failed", err.Error())
+		return
+	}
+	// A replacement creates a VM with the same name right after this.
+	if err := r.client.WaitForVMDeleted(ctx, tenantID, state.Name.ValueString(), 5*time.Minute); err != nil {
+		resp.Diagnostics.AddError("Wait for VM deletion failed", err.Error())
 	}
 }
 
 func (r *vmResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	resp.Diagnostics.Append(requireClient(r.client)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 	parts := strings.Split(req.ID, "/")
+	tenantAttr, name := types.StringNull(), parts[len(parts)-1]
 	switch len(parts) {
 	case 2:
-		resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("tenant_id"), parts[0])...)
-		resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("name"), parts[1])...)
+		tenantAttr = types.StringValue(parts[0])
+		resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("tenant_id"), tenantAttr)...)
 	case 1:
-		resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("name"), parts[0])...)
 	default:
 		resp.Diagnostics.AddError(
 			"Invalid import ID",
 			"Use `<tenant_id>/<name>` or `<name>` when provider tenant_id is set.",
 		)
+		return
+	}
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("name"), name)...)
+
+	tenantID, diags := resolveTenantID(r.client, tenantAttr)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	vm, err := r.client.GetVM(ctx, tenantID, name)
+	if err != nil {
+		if !isNotFound(err) { // Terraform reports a missing VM itself, after Read.
+			resp.Diagnostics.AddError("Read VM failed", err.Error())
+		}
+		return
+	}
+
+	// Only import reads these. Read keeps the configured values, because a difference recreates the VM.
+	// The API returns names here, and the configuration uses IDs.
+	set := func(attr, ref, id string, err error) {
+		if err == nil && id == "" {
+			err = fmt.Errorf("%q not found", ref)
+		}
+		if err != nil {
+			resp.Diagnostics.AddAttributeWarning(path.Root(attr), "Could not import "+attr,
+				err.Error()+"\n\nA configuration that sets "+attr+" plans a replacement of this VM. Add it to `lifecycle { ignore_changes }` to keep the VM.")
+			return
+		}
+		resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root(attr), id)...)
+	}
+	if ref := vm.TemplateRef; ref != "" {
+		items, err := r.client.ListVMTemplates(ctx, tenantID)
+		id := ""
+		for _, t := range items {
+			// VirtFoundry looks for the tenant's own template before the shared one.
+			if t.Name == ref && (id == "" || t.TenantID != "") {
+				id = t.ID
+			}
+		}
+		set("template_id", ref, id, err)
+	}
+	if ref := vm.ServiceOfferingID; ref != "" {
+		items, err := r.client.ListServiceOfferings(ctx)
+		id := ""
+		for _, o := range items {
+			if o.Name == ref || o.ID == ref {
+				id = o.ID
+			}
+		}
+		set("service_offering_id", ref, id, err)
+	}
+	if len(vm.SSHKeyRefs) == 1 { // the resource has a single ssh_key_id
+		ref := vm.SSHKeyRefs[0]
+		items, err := r.client.ListSSHKeys(ctx, tenantID)
+		id := ""
+		for _, k := range items {
+			if k.Name == ref {
+				id = k.ID
+			}
+		}
+		set("ssh_key_id", ref, id, err)
 	}
 }
 
@@ -446,9 +530,8 @@ func deployInputFromPlan(ctx context.Context, plan vmModel) (virtfoundry.DeployV
 	if !plan.DataVolumeID.IsNull() {
 		in.DataVolumeID = plan.DataVolumeID.ValueString()
 	}
-	if !plan.ExposeSSH.IsNull() {
-		in.ExposeSSH = plan.ExposeSSH.ValueBool()
-	}
+	// expose_ssh is not sent: the API ignores it with operator reconcile, and the port otherwise.
+	// Create exposes SSH with ensureSSH.
 	return in, diags
 }
 
