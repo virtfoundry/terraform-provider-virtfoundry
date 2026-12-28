@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `virtfoundry_vm`: omitting `desired_state` failed with "Provider produced inconsistent result after apply" and left the VM tainted, so the next apply recreated it. It now defaults to `running`. To keep a VM already tainted by this bug, run `terraform untaint` before the next apply.
+- `virtfoundry_vm`: creating with `desired_state = "stopped"` waited 15 minutes and failed, because the VM was never stopped. Any other value than `running` or `stopped` is now refused before the VM is created.
+- `virtfoundry_vm`: when the API could not return the SSH details at creation, apply failed and left the VM tainted or out of the state.
+- `virtfoundry_vm`: `expose_ssh = true` without `ssh_node_port` failed with "inconsistent result after apply", and the next apply recreated the VM.
 - `tenant-iam` module: any configuration with `users` failed at plan with "Invalid for_each argument", because the sensitive `users` map was used as `for_each`.
 - `virtfoundry_user`: omitting `role_id` or `state` failed with "Provider produced inconsistent result after apply" and left the user tainted. Both, and `email`, are now optional and computed.
 - `virtfoundry_user`: changing `role_name` had no effect on the user, and `state = "disabled"` was ignored at creation.

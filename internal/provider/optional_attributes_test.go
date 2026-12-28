@@ -5,10 +5,13 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
 	"github.com/virtfoundry/terraform-provider-virtfoundry/internal/virtfoundry"
 )
 
@@ -22,6 +25,7 @@ func TestAttributesFilledByAPIAreComputed(t *testing.T) {
 	}{
 		{"user", &userResource{}, []string{"email", "role_id", "state"}},
 		{"role", &roleResource{}, []string{"description"}},
+		{"vm", &vmResource{}, []string{"desired_state", "ssh_node_port"}},
 		{"vm_template", &vmTemplateResource{}, []string{"display_name", "source_type", "os_type"}},
 	} {
 		var resp resource.SchemaResponse
@@ -84,5 +88,82 @@ func TestNoRuleBlocksClearsRules(t *testing.T) {
 	rules, diags := sgRulesFromModel(context.Background(), types.ListNull(types.ObjectType{AttrTypes: sgRuleAttrTypes}))
 	if diags.HasError() || rules == nil || len(rules) != 0 {
 		t.Fatalf("rules = %#v, want an empty non-nil slice", rules)
+	}
+}
+
+// Create must end with a fully known state: an error or an unknown value leaves the VM tainted or
+// outside the state, and the next apply recreates it.
+func TestVMCreate(t *testing.T) {
+	for name, tc := range map[string]struct {
+		desired   string
+		sshStatus int
+		wantState string
+		wantError bool
+		warnings  int
+	}{
+		"running":             {"running", http.StatusOK, "Running", false, 0},
+		"stopped":             {"stopped", http.StatusOK, "Stopped", false, 0},
+		"ssh: no KubeVirt VM": {"running", http.StatusBadRequest, "Running", false, 0},
+		"ssh: API error":      {"running", http.StatusInternalServerError, "Running", false, 1},
+		"invalid power state": {"paused", http.StatusOK, "", true, 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			defer cancel()
+			state := ""
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch r.URL.Path {
+				case "/api/v1/vms":
+					state = "Running" // the API always starts a new VM
+				case "/api/v1/vms/stop":
+					state = "Stopped"
+				case "/api/v1/vms/web/ssh":
+					w.WriteHeader(tc.sshStatus)
+					if tc.sshStatus != http.StatusOK {
+						_, _ = w.Write([]byte(map[int]string{
+							http.StatusBadRequest:          `{"error":"get VM: virtualmachines.kubevirt.io \"web\" not found"}`,
+							http.StatusInternalServerError: `{"error":"get ssh service: timeout"}`,
+						}[tc.sshStatus]))
+						return
+					}
+					_, _ = w.Write([]byte(`{"exposed":false}`))
+					return
+				}
+				_, _ = w.Write([]byte(`{"vm":{"id":"vm-1","name":"web","display_name":"web","state":"` + state + `"}}`))
+			}))
+			defer srv.Close()
+			client, err := virtfoundry.NewClient(ctx, srv.URL, true)
+			if err != nil {
+				t.Fatal(err)
+			}
+			client.SetAPIKey("test")
+			client.SetTenantID("t1")
+
+			r := &vmResource{client: client}
+			var sch resource.SchemaResponse
+			r.Schema(ctx, resource.SchemaRequest{}, &sch)
+			objType := sch.Schema.Type().TerraformType(ctx).(tftypes.Object)
+			values := map[string]tftypes.Value{}
+			for attrName, typ := range objType.AttributeTypes {
+				values[attrName] = tftypes.NewValue(typ, nil)
+				if sch.Schema.Attributes[attrName].IsComputed() {
+					values[attrName] = tftypes.NewValue(typ, tftypes.UnknownValue)
+				}
+			}
+			values["name"] = tftypes.NewValue(tftypes.String, "web")
+			values["desired_state"] = tftypes.NewValue(tftypes.String, tc.desired)
+			resp := resource.CreateResponse{State: tfsdk.State{Schema: sch.Schema, Raw: tftypes.NewValue(objType, nil)}}
+			r.Create(ctx, resource.CreateRequest{Plan: tfsdk.Plan{Schema: sch.Schema, Raw: tftypes.NewValue(objType, values)}}, &resp)
+
+			if resp.Diagnostics.HasError() != tc.wantError || resp.Diagnostics.WarningsCount() != tc.warnings {
+				t.Fatalf("diagnostics: %v", resp.Diagnostics)
+			}
+			if state != tc.wantState {
+				t.Fatalf("VM state = %q, want %q", state, tc.wantState)
+			}
+			if !tc.wantError && !resp.State.Raw.IsFullyKnown() {
+				t.Fatalf("state has unknown values: %s", resp.State.Raw)
+			}
+		})
 	}
 }

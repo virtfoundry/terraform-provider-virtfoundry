@@ -50,7 +50,8 @@ resource "virtfoundry_vm" "web" {
 | `ssh_key_id` | String | no* | SSH key UUID for cloud-init. *Required for Linux unless the API receives `cloud_init_password` (not exposed as a provider attribute — prefer SSH keys). |
 | `data_volume_id` | String | no | Extra data volume UUID. |
 | `expose_ssh` | Boolean | no | Expose SSH via NodePort on the cluster. |
-| `desired_state` | String | no | `running` or `stopped`. Default: API default. |
+| `ssh_node_port` | Number | no | NodePort for SSH. Assigned by Kubernetes when omitted. Setting or changing it forces replacement. |
+| `desired_state` | String | no | `running` or `stopped`. Default: `running`. Removing it from a stopped VM starts the VM. |
 | `tenant_id` | String | no | Tenant UUID. Defaults to provider `tenant_id`. |
 
 ## Attribute Reference
@@ -62,7 +63,7 @@ resource "virtfoundry_vm" "web" {
 | `ip` | Primary IP address. |
 | `cpu` | vCPU count. |
 | `memory_mi` | Memory in MiB. |
-| `ssh_node_port` | NodePort when `expose_ssh = true`. |
+| `ssh_node_port` | NodePort in use, also when it was assigned by Kubernetes. |
 | `ssh_exposed` | Whether SSH NodePort exposure is active. |
 
 ## Import
@@ -71,3 +72,5 @@ resource "virtfoundry_vm" "web" {
 terraform import virtfoundry_vm.web <tenant_id>/<name>
 terraform import virtfoundry_vm.web <name>   # when provider tenant_id is set
 ```
+
+Import sets `desired_state` to `running`, whatever the current power state is. To keep an imported VM stopped, set `desired_state = "stopped"`.
