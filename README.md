@@ -39,32 +39,17 @@ Run `terraform init` to download the provider from the [Terraform Registry](http
 
 ## Quick example
 
-Deploy a VM with a public IP:
+Deploy a VM on the default private network:
 
 ```hcl
 data "virtfoundry_service_offerings" "catalog" {}
 data "virtfoundry_vm_templates" "catalog" {}
 
-resource "virtfoundry_security_group" "ssh" {
-  name   = "allow-ssh"
-  vpc_id = var.vpc_id
-
-  rule {
-    direction = "ingress"
-    protocol  = "tcp"
-    port_from = 22
-    port_to   = 22
-    # Prefer an RFC1918 or admin CIDR — never default to 0.0.0.0/0 in shared envs.
-    cidr = "10.0.0.0/8"
-  }
-}
-
 resource "virtfoundry_vm" "web" {
   name                = "web-01"
   template_id         = var.template_id
   service_offering_id = "small"
-  public_ip           = true
-  security_group_ids  = [virtfoundry_security_group.ssh.id]
+  ssh_key_id          = var.ssh_key_id
   desired_state       = "running"
 }
 ```

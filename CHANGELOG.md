@@ -18,10 +18,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `virtfoundry_vm_template`: omitting `display_name`, `source_type` or `os_type` failed with "inconsistent result after apply".
 - `virtfoundry_role`: a role without `permissions` failed with "Value Conversion Error".
 - `virtfoundry_tenant` and the `tenant` module: `slug` is now required. The docs said it was derived from `name`, but the API always refused a tenant without it.
+- `virtfoundry_vm`: removing `security_group_ids` updates the VM in place. It destroyed and recreated the VM. Adding or changing groups still recreates it.
 - `virtfoundry_role`: removing `description` failed with "inconsistent result after apply". The current value is now kept, because the API cannot clear it.
 
 ### Documentation
 
+- `virtfoundry_vm`: `security_group_ids` is documented as not enforced on VM networks yet. VirtFoundry versions after 0.13 refuse it with HTTP 400, and `public_ip` is refused already, so the `vm` and `full-stack` examples no longer set them.
 - `tenant-iam` module and `virtfoundry_user` examples used role names with `_` and permissions with `*`, which the API refuses.
 
 ## [0.4.1] - 2026-10-07

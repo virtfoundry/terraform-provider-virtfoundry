@@ -7,7 +7,9 @@ description: |-
 
 # virtfoundry_security_group (Resource)
 
-Manages firewall rules for VMs. Required when attaching a public IP.
+Manages a set of firewall rules.
+
+> **Not enforced on VMs yet:** the group is stored and rendered as a Kubernetes NetworkPolicy, which does not filter the network a VM is attached to. Do not rely on it to limit VM ports.
 
 ## Example Usage
 

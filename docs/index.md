@@ -33,8 +33,7 @@ resource "virtfoundry_vm" "web" {
   name                = "web-01"
   template_id         = var.template_id
   service_offering_id = "small"
-  public_ip           = true
-  security_group_ids  = [virtfoundry_security_group.ssh.id]
+  ssh_key_id          = var.ssh_key_id
   desired_state       = "running"
 }
 ```
@@ -95,7 +94,7 @@ Environment variables: `VIRTFOUNDRY_ENDPOINT`, `VIRTFOUNDRY_API_KEY`, `VIRTFOUND
 See the [examples/](https://github.com/virtfoundry/terraform-provider-virtfoundry/tree/main/examples) directory:
 
 - **provider** — minimal provider configuration
-- **vm** — single VM with public IP
+- **vm** — single VM on the default private network
 - **full-stack** — VPC, network, security group, SSH key, and VM
 - **tenant-with-iam** — tenant bootstrap with users and roles
 - **vks-cluster** — VKS cluster and kubeconfig

@@ -7,7 +7,7 @@ description: |-
 
 # virtfoundry_vm (Resource)
 
-Manages a virtual machine in a VirtFoundry tenant. VMs are backed by KubeVirt and support public or private networking, security groups, and cloud-init SSH keys.
+Manages a virtual machine in a VirtFoundry tenant. VMs are backed by KubeVirt and support private networking and cloud-init SSH keys.
 
 > **Linux guest auth:** Creating a Linux VM requires `ssh_key_id` (recommended) or an explicit `cloud_init_password` via the API. There is **no** default guest password (e.g. `ubuntu`). Omitting both returns HTTP 400.
 
@@ -26,26 +26,11 @@ resource "virtfoundry_ssh_key" "web" {
   public_key = tls_private_key.web.public_key_openssh
 }
 
-resource "virtfoundry_security_group" "ssh" {
-  name   = "allow-ssh"
-  vpc_id = virtfoundry_vpc.main.id
-
-  rule {
-    direction = "ingress"
-    protocol  = "tcp"
-    port_from = 22
-    port_to   = 22
-    cidr      = "10.0.0.0/8" # RFC1918 placeholder — override with your admin CIDR
-  }
-}
-
 resource "virtfoundry_vm" "web" {
   name                = "web-01"
   display_name        = "Web server"
   template_id         = var.template_id
   service_offering_id = "small"
-  public_ip           = true
-  security_group_ids  = [virtfoundry_security_group.ssh.id]
   ssh_key_id          = virtfoundry_ssh_key.web.id
   desired_state       = "running"
 }
@@ -59,9 +44,9 @@ resource "virtfoundry_vm" "web" {
 | `display_name` | String | no | Human-readable name. Optional and computed: defaults to the VM name. |
 | `template_id` | String | no | VM template UUID. Forces replacement. |
 | `service_offering_id` | String | no | Service offering UUID or name (e.g. `small`). Forces replacement. |
-| `public_ip` | Boolean | no | Attach shared public network (requires `security_group_ids`). |
+| `public_ip` | Boolean | no | Attach shared public network (requires `security_group_ids`). Refused with HTTP 400 with operator reconcile (the default). |
 | `network_ids` | List(String) | no | Private network UUIDs. Default VPC subnet is used when omitted. |
-| `security_group_ids` | List(String) | no | Security group UUIDs. Required when `public_ip = true`. |
+| `security_group_ids` | List(String) | no | Security group UUIDs. Required when `public_ip = true`. VirtFoundry does not enforce security groups on VM networks yet. With operator reconcile (the default), versions after 0.13 refuse them with HTTP 400; earlier versions ignore them. Removing the attribute from an existing VM keeps the VM (provider versions after 0.4.1; older ones recreate it). |
 | `ssh_key_id` | String | no* | SSH key UUID for cloud-init. *Required for Linux unless the API receives `cloud_init_password` (not exposed as a provider attribute — prefer SSH keys). |
 | `data_volume_id` | String | no | Extra data volume UUID. |
 | `expose_ssh` | Boolean | no | Expose SSH via NodePort on the cluster. |

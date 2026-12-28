@@ -33,8 +33,7 @@ resource "virtfoundry_vm" "web" {
   name                = "web-01"
   template_id         = var.template_id
   service_offering_id = "small"
-  public_ip           = true
-  security_group_ids  = [virtfoundry_security_group.ssh.id]
+  ssh_key_id          = var.ssh_key_id
   desired_state       = "running"
 }
 ```

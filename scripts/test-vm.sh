@@ -27,10 +27,7 @@ OFFERING_ID="$(curl -sf "$ENDPOINT/api/v1/service-offerings" -H "Authorization: 
 TEMPLATE_ID="$(curl -sf "$ENDPOINT/api/v1/vm-templates" -H "Authorization: Bearer $TOKEN" -H "X-Tenant-ID: $TENANT_ID" \
   | python3 -c 'import sys,json; print(next(t["id"] for t in json.load(sys.stdin)["vm_templates"] if t["name"]=="cirros"))')"
 
-SG_ID="$(curl -sf "$ENDPOINT/api/v1/security-groups" -H "Authorization: Bearer $TOKEN" -H "X-Tenant-ID: $TENANT_ID" \
-  | python3 -c 'import sys,json; print(json.load(sys.stdin)["security_groups"][0]["id"])')"
-
-echo "    tenant=$TENANT_ID template=$TEMPLATE_ID offering=$OFFERING_ID sg=$SG_ID vm=$VM_NAME"
+echo "    tenant=$TENANT_ID template=$TEMPLATE_ID offering=$OFFERING_ID vm=$VM_NAME"
 
 export TF_CLI_CONFIG_FILE="$ROOT/examples/provider/.terraformrc"
 
@@ -45,7 +42,6 @@ terraform apply -auto-approve -input=false \
   -var="tenant_id=$TENANT_ID" \
   -var="template_id=$TEMPLATE_ID" \
   -var="service_offering_id=$OFFERING_ID" \
-  -var="security_group_id=$SG_ID" \
   -var="vm_name=$VM_NAME"
 
 terraform output
@@ -58,7 +54,6 @@ terraform destroy -auto-approve -input=false \
   -var="tenant_id=$TENANT_ID" \
   -var="template_id=$TEMPLATE_ID" \
   -var="service_offering_id=$OFFERING_ID" \
-  -var="security_group_id=$SG_ID" \
   -var="vm_name=$VM_NAME"
 
 echo "==> OK"
