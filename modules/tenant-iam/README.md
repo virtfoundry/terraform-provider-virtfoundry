@@ -26,7 +26,7 @@ module "acme_iam" {
       description = "Deploy VMs and manage networking"
       permissions = [] # empty uses built-in operator preset when key matches
     }
-    custom_viewer = {
+    "custom-viewer" = {
       permissions = ["vms:read", "networks:read"]
     }
   }

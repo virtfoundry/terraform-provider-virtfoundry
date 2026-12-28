@@ -9,7 +9,7 @@ variable "roles" {
     permissions = list(string)
   }))
   default     = {}
-  description = "Custom IAM roles keyed by role name."
+  description = "Custom IAM roles keyed by role name (lowercase letters, digits and -)."
 }
 
 variable "users" {

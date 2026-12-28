@@ -156,9 +156,9 @@ func (c *Client) GetNetwork(ctx context.Context, tenantID, id string) (*Network,
 
 type CreateSecurityGroupInput struct {
 	Name        string              `json:"name"`
-	Description string              `json:"description,omitempty"`
+	Description string              `json:"description"`
 	VPCID       string              `json:"vpc_id,omitempty"`
-	Rules       []SecurityGroupRule `json:"rules,omitempty"`
+	Rules       []SecurityGroupRule `json:"rules"`
 }
 
 func (c *Client) ListSecurityGroups(ctx context.Context, tenantID string) ([]SecurityGroup, error) {

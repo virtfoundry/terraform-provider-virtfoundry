@@ -12,14 +12,15 @@ resource "virtfoundry_role" "this" {
 resource "virtfoundry_user" "this" {
   provider = virtfoundry
 
-  for_each = var.users
+  # Map keys are not secret; for_each refuses the sensitive var.users itself.
+  for_each = nonsensitive(toset(keys(var.users)))
 
   tenant_id = var.tenant_id
-  username  = each.value.username
-  password  = each.value.password
-  email     = each.value.email != "" ? each.value.email : null
+  username  = var.users[each.key].username
+  password  = var.users[each.key].password
+  email     = var.users[each.key].email != "" ? var.users[each.key].email : null
   role_id   = local.user_role_ids[each.key]
-  state     = each.value.state
+  state     = var.users[each.key].state
 }
 
 resource "virtfoundry_api_key" "this" {

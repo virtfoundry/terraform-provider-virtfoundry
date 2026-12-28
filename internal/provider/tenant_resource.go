@@ -50,8 +50,8 @@ func (r *tenantResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"slug": schema.StringAttribute{
-				Optional:            true,
-				MarkdownDescription: "URL-safe slug; derived from name when omitted.",
+				Required:            true,
+				MarkdownDescription: "URL-safe slug.",
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"admin_password": schema.StringAttribute{

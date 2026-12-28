@@ -33,7 +33,7 @@ variable "tenant_name" {
 
 variable "tenant_slug" {
   type    = string
-  default = null
+  default = "tf-demo"
 }
 
 variable "tenant_admin_password" {

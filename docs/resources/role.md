@@ -27,9 +27,9 @@ resource "virtfoundry_role" "vm_viewer" {
 
 | Name | Type | Required | Description |
 |------|------|----------|-------------|
-| `name` | String | yes | Role name. Forces replacement. |
-| `description` | String | no | Role description. |
-| `permissions` | List(String) | no | Permission strings (e.g. `vms:read`, `vms:*`). |
+| `name` | String | yes | Role name: lowercase letters, digits and `-`, up to 63 characters. Forces replacement. |
+| `description` | String | no | Role description. Removing it keeps the current value. |
+| `permissions` | List(String) | no | Permission strings (e.g. `vms:read`, `vms:write`). Wildcards such as `vms:*` are refused. |
 | `tenant_id` | String | no | Tenant UUID. Defaults to provider `tenant_id`. |
 
 ## Attribute Reference

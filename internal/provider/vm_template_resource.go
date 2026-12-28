@@ -52,7 +52,7 @@ func (r *vmTemplateResource) Schema(_ context.Context, _ resource.SchemaRequest,
 			"id":           schema.StringAttribute{Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
 			"tenant_id":    schema.StringAttribute{Optional: true, PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}},
 			"name":         schema.StringAttribute{Required: true, PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}},
-			"display_name": schema.StringAttribute{Optional: true},
+			"display_name": schema.StringAttribute{Optional: true, Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
 			"description":  schema.StringAttribute{Optional: true},
 			"image": schema.StringAttribute{
 				Required:            true,
@@ -61,10 +61,11 @@ func (r *vmTemplateResource) Schema(_ context.Context, _ resource.SchemaRequest,
 			},
 			"source_type": schema.StringAttribute{
 				Optional:            true,
-				MarkdownDescription: "`container` or `iso`.",
-				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
+				Computed:            true,
+				MarkdownDescription: "`container` (default) or `iso`.",
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown(), stringplanmodifier.RequiresReplace()},
 			},
-			"os_type":              schema.StringAttribute{Optional: true},
+			"os_type":              schema.StringAttribute{Optional: true, Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
 			"cloud_init_user_data": schema.StringAttribute{Optional: true},
 			"iso_volume_id":        schema.StringAttribute{Optional: true, PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}},
 			"iso_size_gi":          schema.Int64Attribute{Optional: true, PlanModifiers: []planmodifier.Int64{int64planmodifier.RequiresReplace()}},
@@ -240,26 +241,10 @@ func vmTemplateToModel(t *virtfoundry.VMTemplate, cfg vmTemplateModel) vmTemplat
 		State:      types.StringValue(t.State),
 		Hypervisor: types.StringValue(t.Hypervisor),
 	}
-	if t.DisplayName != "" {
-		out.DisplayName = types.StringValue(t.DisplayName)
-	} else if !cfg.DisplayName.IsNull() {
-		out.DisplayName = cfg.DisplayName
-	}
-	if t.Description != "" {
-		out.Description = types.StringValue(t.Description)
-	} else if !cfg.Description.IsNull() {
-		out.Description = cfg.Description
-	}
-	if t.SourceType != "" {
-		out.SourceType = types.StringValue(t.SourceType)
-	} else if !cfg.SourceType.IsNull() {
-		out.SourceType = cfg.SourceType
-	}
-	if t.OSType != "" {
-		out.OSType = types.StringValue(t.OSType)
-	} else if !cfg.OSType.IsNull() {
-		out.OSType = cfg.OSType
-	}
+	out.DisplayName = stringOrFallback(t.DisplayName, cfg.DisplayName)
+	out.Description = stringOrFallback(t.Description, cfg.Description)
+	out.SourceType = stringOrFallback(t.SourceType, cfg.SourceType)
+	out.OSType = stringOrFallback(t.OSType, cfg.OSType)
 	if !cfg.TenantID.IsNull() && cfg.TenantID.ValueString() != "" {
 		out.TenantID = cfg.TenantID
 	}

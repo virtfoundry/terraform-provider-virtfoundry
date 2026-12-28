@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `tenant-iam` module: any configuration with `users` failed at plan with "Invalid for_each argument", because the sensitive `users` map was used as `for_each`.
+- `virtfoundry_user`: omitting `role_id` or `state` failed with "Provider produced inconsistent result after apply" and left the user tainted. Both, and `email`, are now optional and computed.
+- `virtfoundry_user`: changing `role_name` had no effect on the user, and `state = "disabled"` was ignored at creation.
+- `virtfoundry_role`: removing all `permissions` did not revoke them.
+- `virtfoundry_security_group`: removing all `rule` blocks or the `description` did not clear them (removing all rules also needs a VirtFoundry version newer than 0.13), and a rule without ports (`icmp`) failed with "inconsistent result after apply".
+- `virtfoundry_security_group`: a group without `rule` blocks failed with "inconsistent result after apply", because the API adds default rules. It is now created with no rules.
+- `virtfoundry_vm_template`: omitting `display_name`, `source_type` or `os_type` failed with "inconsistent result after apply".
+- `virtfoundry_role`: a role without `permissions` failed with "Value Conversion Error".
+- `virtfoundry_tenant` and the `tenant` module: `slug` is now required. The docs said it was derived from `name`, but the API always refused a tenant without it.
+- `virtfoundry_role`: removing `description` failed with "inconsistent result after apply". The current value is now kept, because the API cannot clear it.
+
+### Documentation
+
+- `tenant-iam` module and `virtfoundry_user` examples used role names with `_` and permissions with `*`, which the API refuses.
+
 ## [0.4.1] - 2026-10-07
 
 ### Fixed

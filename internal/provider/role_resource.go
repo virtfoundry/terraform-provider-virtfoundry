@@ -40,7 +40,7 @@ func (r *roleResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 			"id":          schema.StringAttribute{Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
 			"tenant_id":   schema.StringAttribute{Optional: true, PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}},
 			"name":        schema.StringAttribute{Required: true, PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}},
-			"description": schema.StringAttribute{Optional: true},
+			"description": schema.StringAttribute{Optional: true, Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}, MarkdownDescription: "Role description. The API cannot clear it: removing the attribute keeps the current value."},
 			"permissions": schema.ListAttribute{ElementType: types.StringType, Optional: true},
 			"is_system":   schema.BoolAttribute{Computed: true},
 		},
@@ -124,6 +124,9 @@ func (r *roleResource) Update(ctx context.Context, req resource.UpdateRequest, r
 	}
 	perms, diags := stringListFromModel(ctx, plan.Permissions)
 	resp.Diagnostics.Append(diags...)
+	if perms == nil {
+		perms = []string{} // no permissions configured: revoke them, the API reads null as "keep"
+	}
 	in := virtfoundry.UpdateRoleInput{Permissions: perms}
 	if !plan.Description.IsNull() {
 		in.Description = plan.Description.ValueString()
@@ -170,11 +173,7 @@ func roleToModel(role *virtfoundry.Role, cfg roleModel) roleModel {
 		Name:     types.StringValue(role.Name),
 		IsSystem: types.BoolValue(role.IsSystem),
 	}
-	if role.Description != "" {
-		out.Description = types.StringValue(role.Description)
-	} else if !cfg.Description.IsNull() {
-		out.Description = cfg.Description
-	}
+	out.Description = stringOrFallback(role.Description, cfg.Description)
 	if len(role.Permissions) > 0 {
 		elems := make([]types.String, len(role.Permissions))
 		for i, p := range role.Permissions {
@@ -183,6 +182,8 @@ func roleToModel(role *virtfoundry.Role, cfg roleModel) roleModel {
 		out.Permissions, _ = types.ListValueFrom(ctxBackground, types.StringType, elems)
 	} else if !cfg.Permissions.IsNull() {
 		out.Permissions = cfg.Permissions
+	} else {
+		out.Permissions = types.ListNull(types.StringType)
 	}
 	if !cfg.TenantID.IsNull() && cfg.TenantID.ValueString() != "" {
 		out.TenantID = cfg.TenantID
