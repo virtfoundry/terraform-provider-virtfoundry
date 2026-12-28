@@ -24,9 +24,10 @@ variable "template_id" {
   description = "VM template UUID (e.g. cirros)"
 }
 
-variable "service_offering_id" {
+variable "service_offering_name" {
   type        = string
-  description = "Service offering UUID (e.g. small)"
+  description = "Service offering name (e.g. small)"
+  default     = "small"
 }
 
 variable "vm_name" {

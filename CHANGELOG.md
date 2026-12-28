@@ -32,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Documentation
 
 - `virtfoundry_vm`: `security_group_ids` is documented as not enforced on VM networks yet. VirtFoundry versions after 0.13 refuse it with HTTP 400, and `public_ip` is refused already, so the `vm` and `full-stack` examples no longer set them.
+- `virtfoundry_vm`: `service_offering_id` takes the UUID only. The docs and examples used the name (`small`), which VirtFoundry 0.13 and later refuse with HTTP 400; earlier versions ignored it and created a VM with 1 vCPU and 1024 MiB. They now look the UUID up, and the `vm` example takes `service_offering_name` instead of `service_offering_id`. A name that does not exist fails the plan.
 - `virtfoundry_vm`: the import section lists what the API does not return (`network_ids` and others) and how to keep the VM in that case.
 - `tenant-iam` module and `virtfoundry_user` examples used role names with `_` and permissions with `*`, which the API refuses.
 

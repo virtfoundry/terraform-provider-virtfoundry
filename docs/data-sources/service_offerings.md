@@ -14,8 +14,9 @@ Returns the platform service offering catalog for VM sizing.
 ```hcl
 data "virtfoundry_service_offerings" "catalog" {}
 
-output "offerings" {
-  value = data.virtfoundry_service_offerings.catalog.offerings
+locals {
+  # virtfoundry_vm.service_offering_id takes the UUID, not the name
+  small_id = [for o in data.virtfoundry_service_offerings.catalog.offerings : o.id if o.name == "small"][0]
 }
 ```
 

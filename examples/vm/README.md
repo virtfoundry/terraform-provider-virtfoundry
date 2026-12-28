@@ -10,7 +10,7 @@ Deploys one Linux virtual machine on the default private network with an SSH key
 ## Prerequisites
 
 - VirtFoundry control plane running
-- VM template ID and service offering ID
+- VM template ID and service offering name
 - Linux templates require `ssh_key_id` (this example generates one). There is no default guest password.
 
 ## Usage
@@ -23,7 +23,7 @@ terraform apply \
   -var="password=..." \
   -var="tenant_id=<uuid>" \
   -var="template_id=<uuid>" \
-  -var="service_offering_id=small" \
+  -var="service_offering_name=small" \
   -var="vm_name=tf-test-01"
 ```
 
