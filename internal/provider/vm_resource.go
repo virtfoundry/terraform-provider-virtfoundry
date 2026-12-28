@@ -128,7 +128,12 @@ func (r *vmResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *r
 				MarkdownDescription: "Security group UUIDs (required when `public_ip` is true). " +
 					"Not enforced on VM networks yet: with operator reconcile (the default), VirtFoundry versions after 0.13 refuse them with HTTP 400 and earlier versions ignore them.",
 				PlanModifiers: []planmodifier.List{
-					listplanmodifier.RequiresReplace(),
+					// VirtFoundry refuses groups it does not enforce, so removing them must not
+					// recreate the VM.
+					listplanmodifier.RequiresReplaceIf(func(_ context.Context, req planmodifier.ListRequest, resp *listplanmodifier.RequiresReplaceIfFuncResponse) {
+						resp.RequiresReplace = len(req.PlanValue.Elements()) > 0
+					}, "Adding or changing security groups recreates the VM; removing all of them does not.",
+						"Adding or changing security groups recreates the VM; removing all of them does not."),
 				},
 			},
 			"ssh_key_id": schema.StringAttribute{

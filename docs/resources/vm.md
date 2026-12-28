@@ -46,7 +46,7 @@ resource "virtfoundry_vm" "web" {
 | `service_offering_id` | String | no | Service offering UUID or name (e.g. `small`). Forces replacement. |
 | `public_ip` | Boolean | no | Attach shared public network (requires `security_group_ids`). Refused with HTTP 400 with operator reconcile (the default). |
 | `network_ids` | List(String) | no | Private network UUIDs. Default VPC subnet is used when omitted. |
-| `security_group_ids` | List(String) | no | Security group UUIDs. Required when `public_ip = true`. VirtFoundry does not enforce security groups on VM networks yet. With operator reconcile (the default), versions after 0.13 refuse them with HTTP 400; earlier versions ignore them. |
+| `security_group_ids` | List(String) | no | Security group UUIDs. Required when `public_ip = true`. VirtFoundry does not enforce security groups on VM networks yet. With operator reconcile (the default), versions after 0.13 refuse them with HTTP 400; earlier versions ignore them. Removing the attribute from an existing VM keeps the VM (provider versions after 0.4.1; older ones recreate it). |
 | `ssh_key_id` | String | no* | SSH key UUID for cloud-init. *Required for Linux unless the API receives `cloud_init_password` (not exposed as a provider attribute — prefer SSH keys). |
 | `data_volume_id` | String | no | Extra data volume UUID. |
 | `expose_ssh` | Boolean | no | Expose SSH via NodePort on the cluster. |
