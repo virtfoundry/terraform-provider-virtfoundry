@@ -73,7 +73,7 @@ type CreateRoleInput struct {
 
 type UpdateRoleInput struct {
 	Description string   `json:"description,omitempty"`
-	Permissions []string `json:"permissions,omitempty"`
+	Permissions []string `json:"permissions"`
 }
 
 func (c *Client) ListRoles(ctx context.Context, tenantID string) ([]Role, error) {

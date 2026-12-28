@@ -23,6 +23,7 @@ terraform apply \
   -var="create_tenant=true" \
   -var="tenant_name=Acme Corp" \
   -var="tenant_slug=acme" \
+  -var="tenant_admin_password=..." \
   -var="operator_username=operator" \
   -var="operator_password=..."
 ```

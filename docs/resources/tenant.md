@@ -32,8 +32,8 @@ resource "virtfoundry_tenant" "acme" {
 | Name | Type | Required | Description |
 |------|------|----------|-------------|
 | `name` | String | yes | Display name for the tenant. |
-| `slug` | String | no | URL-safe slug; derived from `name` when omitted. |
-| `admin_password` | String | no | Initial tenant admin password (sensitive, **write-only** TF >=1.11, not persisted in state). |
+| `slug` | String | yes | URL-safe slug. Forces replacement. |
+| `admin_password` | String | no | Required to create a tenant. Initial tenant admin password (sensitive, **write-only** TF >=1.11, not persisted in state). |
 
 ## Attribute Reference
 

@@ -5,13 +5,12 @@ variable "name" {
 
 variable "slug" {
   type        = string
-  default     = null
-  description = "URL-safe slug. Derived from name when null."
+  description = "URL-safe slug."
 }
 
 variable "admin_password" {
   type        = string
   default     = null
   sensitive   = true
-  description = "Initial password for the tenant admin user."
+  description = "Initial password for the tenant admin user. The API requires it to create a tenant."
 }

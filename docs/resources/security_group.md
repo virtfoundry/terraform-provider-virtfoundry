@@ -46,6 +46,8 @@ resource "virtfoundry_security_group" "web" {
 
 ### `rule` block
 
+A group without `rule` blocks has no rules. Removing all blocks removes all rules.
+
 | Name | Type | Required | Description |
 |------|------|----------|-------------|
 | `direction` | String | yes | `ingress` or `egress`. |

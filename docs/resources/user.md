@@ -34,10 +34,10 @@ resource "virtfoundry_user" "alice" {
 |------|------|----------|-------------|
 | `username` | String | yes | Login username. Forces replacement. |
 | `password` | String | yes | Initial password (sensitive, **write-only** TF >=1.11, not persisted in state). Forces replacement. |
-| `email` | String | no | Email address. |
-| `role_id` | String | no | Role UUID. |
-| `role_name` | String | no | Role name when `role_id` is omitted. |
-| `state` | String | no | User state. |
+| `email` | String | no | Email address. Removing it keeps the current value. |
+| `role_id` | String | no | Role UUID. Filled from `role_name` when omitted. |
+| `role_name` | String | no | Role name when `role_id` is omitted. With neither set, the API assigns `tenant.operator`. |
+| `state` | String | no | `active` (default) or `disabled`. |
 | `tenant_id` | String | no | Tenant UUID. Defaults to provider `tenant_id`. |
 
 ## Attribute Reference

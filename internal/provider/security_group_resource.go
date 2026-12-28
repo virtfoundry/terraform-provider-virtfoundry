@@ -119,6 +119,15 @@ func (r *securityGroupResource) Create(ctx context.Context, req resource.CreateR
 		return
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, sgToModel(sg, plan))...)
+	// The API adds default rules to a group created without any; keep it as configured.
+	if len(rules) == 0 && len(sg.Rules) > 0 {
+		sg, err = r.client.UpdateSecurityGroup(ctx, tenantID, sg.ID, in)
+		if err != nil {
+			resp.Diagnostics.AddError("Remove default security group rules failed", err.Error())
+			return
+		}
+		resp.Diagnostics.Append(resp.State.Set(ctx, sgToModel(sg, plan))...)
+	}
 }
 
 func (r *securityGroupResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -210,7 +219,7 @@ func (r *securityGroupResource) ImportState(ctx context.Context, req resource.Im
 func sgRulesFromModel(ctx context.Context, list types.List) ([]virtfoundry.SecurityGroupRule, diag.Diagnostics) {
 	var diags diag.Diagnostics
 	if list.IsNull() || list.IsUnknown() {
-		return nil, diags
+		return []virtfoundry.SecurityGroupRule{}, diags // not nil: the API reads null as "keep"
 	}
 	var models []securityGroupRuleModel
 	diags.Append(list.ElementsAs(ctx, &models, false)...)
@@ -253,13 +262,21 @@ func sgToModel(sg *virtfoundry.SecurityGroup, cfg securityGroupModel) securityGr
 	if !cfg.TenantID.IsNull() && cfg.TenantID.ValueString() != "" {
 		out.TenantID = cfg.TenantID
 	}
+	var cfgRules []securityGroupRuleModel
+	if !cfg.Rules.IsNull() && !cfg.Rules.IsUnknown() {
+		cfg.Rules.ElementsAs(ctxBackground, &cfgRules, false)
+	}
 	elems := make([]attr.Value, len(sg.Rules))
 	for i, rule := range sg.Rules {
+		var cfgRule securityGroupRuleModel
+		if i < len(cfgRules) {
+			cfgRule = cfgRules[i]
+		}
 		obj, diags := types.ObjectValue(sgRuleAttrTypes, map[string]attr.Value{
 			"direction": types.StringValue(rule.Direction),
 			"protocol":  types.StringValue(rule.Protocol),
-			"port_from": types.Int64Value(int64(rule.PortFrom)),
-			"port_to":   types.Int64Value(int64(rule.PortTo)),
+			"port_from": portOrFallback(int32(rule.PortFrom), cfgRule.PortFrom),
+			"port_to":   portOrFallback(int32(rule.PortTo), cfgRule.PortTo),
 			"cidr":      types.StringValue(rule.CIDR),
 		})
 		if diags.HasError() {

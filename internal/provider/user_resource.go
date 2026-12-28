@@ -2,6 +2,7 @@ package provider
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
@@ -50,11 +51,12 @@ func (r *userResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 				MarkdownDescription: "Initial password (write-only, TF >=1.11). Not persisted in state after apply. Changing forces replacement.",
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
-			"email":     schema.StringAttribute{Optional: true},
-			"role_id":   schema.StringAttribute{Optional: true},
+			"email": schema.StringAttribute{Optional: true, Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}, MarkdownDescription: "Email address. The API cannot clear it: removing the attribute keeps the current value."},
+			// No UseStateForUnknown: a role_name change must be allowed to change role_id.
+			"role_id":   schema.StringAttribute{Optional: true, Computed: true},
 			"role_name": schema.StringAttribute{Optional: true, MarkdownDescription: "Role name when `role_id` is omitted."},
 			"role":      schema.StringAttribute{Computed: true},
-			"state":     schema.StringAttribute{Optional: true},
+			"state":     schema.StringAttribute{Optional: true, Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}, MarkdownDescription: "`active` (default) or `disabled`."},
 		},
 	}
 }
@@ -99,6 +101,15 @@ func (r *userResource) Create(ctx context.Context, req resource.CreateRequest, r
 		return
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, userToModel(u, plan))...)
+	// The API always creates active users; any other state needs an update.
+	if want := plan.State.ValueString(); want != "" && want != u.State {
+		u, err = r.client.UpdateUser(ctx, tenantID, u.ID, virtfoundry.UpdateUserInput{State: want})
+		if err != nil {
+			resp.Diagnostics.AddError("Set user state failed", err.Error())
+			return
+		}
+		resp.Diagnostics.Append(resp.State.Set(ctx, userToModel(u, plan))...)
+	}
 }
 
 func (r *userResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -143,12 +154,21 @@ func (r *userResource) Update(ctx context.Context, req resource.UpdateRequest, r
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	var err error
 	in := virtfoundry.UpdateUserInput{}
 	if !plan.Email.IsNull() {
 		in.Email = plan.Email.ValueString()
 	}
 	if !plan.RoleID.IsNull() {
 		in.RoleID = plan.RoleID.ValueString()
+	}
+	if in.RoleID == "" && plan.RoleName.ValueString() != "" {
+		// The update endpoint only takes role_id.
+		in.RoleID, err = r.roleIDByName(ctx, tenantID, plan.RoleName.ValueString())
+		if err != nil {
+			resp.Diagnostics.AddError("Update user failed", err.Error())
+			return
+		}
 	}
 	if !plan.State.IsNull() {
 		in.State = plan.State.ValueString()
@@ -159,6 +179,19 @@ func (r *userResource) Update(ctx context.Context, req resource.UpdateRequest, r
 		return
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, userToModel(u, plan))...)
+}
+
+func (r *userResource) roleIDByName(ctx context.Context, tenantID, name string) (string, error) {
+	roles, err := r.client.ListRoles(ctx, tenantID)
+	if err != nil {
+		return "", err
+	}
+	for _, role := range roles {
+		if role.Name == name {
+			return role.ID, nil
+		}
+	}
+	return "", fmt.Errorf("role %q not found", name)
 }
 
 func (r *userResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -194,21 +227,9 @@ func userToModel(u *virtfoundry.User, cfg userModel) userModel {
 		// Keep null so `terraform show -json` never contains it, even on TF <1.11.
 		Password: types.StringNull(),
 	}
-	if u.Email != "" {
-		out.Email = types.StringValue(u.Email)
-	} else if !cfg.Email.IsNull() {
-		out.Email = cfg.Email
-	}
-	if u.RoleID != "" {
-		out.RoleID = types.StringValue(u.RoleID)
-	} else if !cfg.RoleID.IsNull() {
-		out.RoleID = cfg.RoleID
-	}
-	if u.State != "" {
-		out.State = types.StringValue(u.State)
-	} else if !cfg.State.IsNull() {
-		out.State = cfg.State
-	}
+	out.Email = stringOrFallback(u.Email, cfg.Email)
+	out.RoleID = stringOrFallback(u.RoleID, cfg.RoleID)
+	out.State = stringOrFallback(u.State, cfg.State)
 	if !cfg.TenantID.IsNull() && cfg.TenantID.ValueString() != "" {
 		out.TenantID = cfg.TenantID
 	}
