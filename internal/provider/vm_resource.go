@@ -14,6 +14,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/listplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/virtfoundry/terraform-provider-virtfoundry/internal/virtfoundry"
@@ -156,10 +157,12 @@ func (r *vmResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *r
 				MarkdownDescription: "Expose VM SSH via a Kubernetes NodePort Service.",
 			},
 			"ssh_node_port": schema.Int64Attribute{
-				Optional:            true,
+				Optional: true,
+				// Kubernetes assigns the port when it is omitted; that must not recreate the VM.
+				Computed:            true,
 				MarkdownDescription: "Desired NodePort for SSH exposure (auto-assigned when omitted).",
 				PlanModifiers: []planmodifier.Int64{
-					int64planmodifier.RequiresReplace(),
+					int64planmodifier.RequiresReplaceIfConfigured(),
 				},
 			},
 			"ssh_exposed": schema.BoolAttribute{
@@ -168,6 +171,8 @@ func (r *vmResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *r
 			},
 			"desired_state": schema.StringAttribute{
 				Optional:            true,
+				Computed:            true,
+				Default:             stringdefault.StaticString("running"),
 				MarkdownDescription: "Target power state: `running` or `stopped`. Default: `running`.",
 			},
 			"state": schema.StringAttribute{
@@ -212,7 +217,12 @@ func (r *vmResource) Create(ctx context.Context, req resource.CreateRequest, res
 		return
 	}
 
-	desired := strings.ToLower(stringValue(plan.DesiredState, "running"))
+	desired := strings.ToLower(plan.DesiredState.ValueString())
+	if desired != "running" && desired != "stopped" {
+		resp.Diagnostics.AddAttributeError(path.Root("desired_state"), "Invalid desired_state",
+			fmt.Sprintf("unsupported desired_state %q: use \"running\" or \"stopped\"", plan.DesiredState.ValueString()))
+		return
+	}
 	in, diags := deployInputFromPlan(ctx, plan)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
@@ -225,13 +235,14 @@ func (r *vmResource) Create(ctx context.Context, req resource.CreateRequest, res
 		return
 	}
 
-	vm, err = r.client.WaitForVMState(ctx, tenantID, vm.Name, desired, 15*time.Minute)
+	// The API always starts a new VM, so "stopped" is only reached by stopping it afterwards.
+	vm, err = r.client.WaitForVMState(ctx, tenantID, vm.Name, "running", 15*time.Minute)
 	if err != nil {
 		resp.Diagnostics.AddError("Wait for VM state failed", err.Error())
 		return
 	}
 
-	if desired == "stopped" && !virtfoundry.StateMatches(vm.State, "stopped") {
+	if desired == "stopped" {
 		vm, err = r.client.StopVM(ctx, tenantID, vm.Name)
 		if err != nil {
 			resp.Diagnostics.AddError("Stop VM after create failed", err.Error())
@@ -244,10 +255,11 @@ func (r *vmResource) Create(ctx context.Context, req resource.CreateRequest, res
 		}
 	}
 
+	// The VM exists at this point: failing here would leave it out of the state. The next refresh
+	// reads the SSH details again.
 	sshInfo, diags := r.readSSHInfo(ctx, tenantID, vm.Name, plan.ExposeSSH)
-	resp.Diagnostics.Append(diags...)
-	if resp.Diagnostics.HasError() {
-		return
+	for _, d := range diags {
+		resp.Diagnostics.AddWarning(d.Summary(), d.Detail())
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, vmToModel(vm, plan, sshInfo))...)
@@ -517,13 +529,17 @@ func vmToModel(vm *virtfoundry.VM, cfg vmModel, ssh *virtfoundry.VMSSHInfo) vmMo
 		SSHNodePort:       cfg.SSHNodePort,
 		DesiredState:      types.StringValue(stringValue(cfg.DesiredState, "running")),
 	}
+	if out.SSHNodePort.IsUnknown() {
+		out.SSHNodePort = types.Int64Null()
+	}
 	if ssh != nil {
 		out.SSHExposed = types.BoolValue(ssh.Exposed)
 		if ssh.NodePort > 0 {
 			out.SSHNodePort = types.Int64Value(int64(ssh.NodePort))
 		}
-	} else if !cfg.SSHExposed.IsNull() {
-		out.SSHExposed = cfg.SSHExposed
+	} else {
+		// No SSH details from the API: keep the last known value, false when there is none.
+		out.SSHExposed = types.BoolValue(cfg.SSHExposed.ValueBool())
 	}
 	if !cfg.TenantID.IsNull() && cfg.TenantID.ValueString() != "" {
 		out.TenantID = cfg.TenantID
