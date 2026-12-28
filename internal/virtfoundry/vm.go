@@ -22,7 +22,6 @@ type DeployVMInput struct {
 	SecurityGroupIDs  []string `json:"security_group_ids,omitempty"`
 	SSHKeyID          string   `json:"ssh_key_id,omitempty"`
 	DataVolumeID      string   `json:"data_volume_id,omitempty"`
-	ExposeSSH         bool     `json:"expose_ssh,omitempty"`
 }
 
 type vmNameRequest struct {
@@ -146,6 +145,28 @@ func (c *Client) WaitForVMState(ctx context.Context, tenantID, name, want string
 		case <-ctx.Done():
 			return nil, ctx.Err()
 		case <-time.After(5 * time.Second):
+		}
+	}
+}
+
+// WaitForVMDeleted polls until the API no longer returns the VM. The name cannot be used again before.
+func (c *Client) WaitForVMDeleted(ctx context.Context, tenantID, name string, timeout time.Duration) error {
+	deadline := time.Now().Add(timeout)
+	for {
+		_, err := c.GetVM(ctx, tenantID, name)
+		if IsNotFound(err) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if time.Now().After(deadline) {
+			return fmt.Errorf("timeout waiting for VM %q to be deleted", name)
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(2 * time.Second):
 		}
 	}
 }
