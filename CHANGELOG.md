@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `tenant-iam` module: any configuration with `users` failed at plan with "Invalid for_each argument", because the sensitive `users` map was used as `for_each`.
+
+### Documentation
+
+- `tenant-iam` module and `virtfoundry_user` examples used role names with `_` and permissions with `*`, which the API refuses.
+
 ## [0.4.1] - 2026-10-07
 
 ### Fixed

@@ -57,7 +57,7 @@ module "iam" {
       description = "Deploy and manage infrastructure"
       permissions = []
     }
-    vm_viewer = {
+    "vm-viewer" = {
       permissions = ["vms:read", "networks:read", "vpcs:read"]
     }
   }

@@ -17,7 +17,7 @@ Manages a tenant IAM user. Use a tenant-scoped provider or the [`tenant-iam` mod
 resource "virtfoundry_role" "operator" {
   name        = "operator"
   description = "Deploy and manage infrastructure"
-  permissions = ["vms:*", "networks:*", "vpcs:*"]
+  permissions = ["vms:read", "vms:write", "networks:read", "vpcs:read"]
 }
 
 resource "virtfoundry_user" "alice" {
