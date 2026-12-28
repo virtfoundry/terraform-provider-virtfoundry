@@ -109,7 +109,7 @@ func (r *vmResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *r
 			},
 			"public_ip": schema.BoolAttribute{
 				Optional:            true,
-				MarkdownDescription: "Attach the shared public network (requires `security_group_ids`).",
+				MarkdownDescription: "Attach the shared public network (requires `security_group_ids`). Refused with HTTP 400 with operator reconcile (the default).",
 				PlanModifiers: []planmodifier.Bool{
 					boolplanmodifier.RequiresReplace(),
 				},
@@ -123,9 +123,10 @@ func (r *vmResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *r
 				},
 			},
 			"security_group_ids": schema.ListAttribute{
-				ElementType:         types.StringType,
-				Optional:            true,
-				MarkdownDescription: "Security group UUIDs (required when `public_ip` is true).",
+				ElementType: types.StringType,
+				Optional:    true,
+				MarkdownDescription: "Security group UUIDs (required when `public_ip` is true). " +
+					"Not enforced on VM networks yet: with operator reconcile (the default), VirtFoundry versions after 0.13 refuse them with HTTP 400 and earlier versions ignore them.",
 				PlanModifiers: []planmodifier.List{
 					listplanmodifier.RequiresReplace(),
 				},

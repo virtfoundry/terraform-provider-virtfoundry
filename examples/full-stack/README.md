@@ -8,7 +8,7 @@ End-to-end infrastructure: VPC, private network, security group, SSH key, and VM
 |----------|---------|
 | `virtfoundry_vpc.main` | Tenant VPC with default network |
 | `virtfoundry_network.private` | Application subnet |
-| `virtfoundry_security_group.ssh` | Allow SSH (port 22) |
+| `virtfoundry_security_group.ssh` | SSH rule (port 22); not attached to the VM, because groups are not enforced on VM networks yet |
 | `virtfoundry_ssh_key.admin` | Generated Ed25519 key pair |
 | `virtfoundry_vm.app` | Application VM on private network |
 

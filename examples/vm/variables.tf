@@ -29,11 +29,6 @@ variable "service_offering_id" {
   description = "Service offering UUID (e.g. small)"
 }
 
-variable "security_group_id" {
-  type        = string
-  description = "Default security group UUID for public IP access"
-}
-
 variable "vm_name" {
   type        = string
   description = "Unique VM slug for this test run"

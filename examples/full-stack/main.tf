@@ -47,6 +47,7 @@ resource "virtfoundry_network" "private" {
   prefix = var.network_prefix
 }
 
+# Not attached to the VM: VirtFoundry does not enforce security groups on VM networks yet.
 resource "virtfoundry_security_group" "ssh" {
   name        = var.security_group_name
   description = "Allow SSH from a restricted CIDR (demo)"
@@ -76,7 +77,6 @@ resource "virtfoundry_vm" "app" {
   template_id         = local.template.id
   service_offering_id = local.offering.id
   network_ids         = [virtfoundry_network.private.id]
-  security_group_ids  = [virtfoundry_security_group.ssh.id]
   ssh_key_id          = virtfoundry_ssh_key.admin.id
   expose_ssh          = var.expose_ssh
   desired_state       = "running"

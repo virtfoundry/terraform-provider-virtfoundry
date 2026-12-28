@@ -35,8 +35,6 @@ resource "virtfoundry_vm" "test" {
   display_name        = "Terraform test VM"
   template_id         = var.template_id
   service_offering_id = var.service_offering_id
-  public_ip           = true
-  security_group_ids  = [var.security_group_id]
   ssh_key_id          = virtfoundry_ssh_key.vm.id
   desired_state       = "running"
 }
