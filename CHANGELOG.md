@@ -13,6 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `virtfoundry_vm`: creating with `desired_state = "stopped"` waited 15 minutes and failed, because the VM was never stopped. Any other value than `running` or `stopped` is now refused before the VM is created.
 - `virtfoundry_vm`: when the API could not return the SSH details at creation, apply failed and left the VM tainted or out of the state.
 - `virtfoundry_vm`: `expose_ssh = true` without `ssh_node_port` failed with "inconsistent result after apply", and the next apply recreated the VM.
+- `virtfoundry_vm`: `expose_ssh = true` at creation did not expose SSH with operator reconcile (the VirtFoundry default), and later applies did not notice. Without operator reconcile, `ssh_node_port` was ignored at creation and left the VM tainted. SSH is now exposed after the VM starts, with the configured port. If that fails, the VM is kept, apply shows a warning and a later apply tries again. This also repairs VMs created by earlier versions, with an in-place update.
+- `virtfoundry_vm`: when a step after the creation failed (waiting for the VM, stopping it), the VM existed in VirtFoundry but not in the state. It is now saved as tainted, so the next apply replaces it; run `terraform untaint` first to keep it.
+- `virtfoundry_vm`: `terraform import` now reads `template_id`, `service_offering_id` and `ssh_key_id`. A configuration that sets them planned a replacement of the imported VM. A configuration that leaves out a value the VM has now plans a replacement instead.
 - `tenant-iam` module: any configuration with `users` failed at plan with "Invalid for_each argument", because the sensitive `users` map was used as `for_each`.
 - `virtfoundry_user`: omitting `role_id` or `state` failed with "Provider produced inconsistent result after apply" and left the user tainted. Both, and `email`, are now optional and computed.
 - `virtfoundry_user`: changing `role_name` had no effect on the user, and `state = "disabled"` was ignored at creation.
@@ -28,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Documentation
 
 - `virtfoundry_vm`: `security_group_ids` is documented as not enforced on VM networks yet. VirtFoundry versions after 0.13 refuse it with HTTP 400, and `public_ip` is refused already, so the `vm` and `full-stack` examples no longer set them.
+- `virtfoundry_vm`: the import section lists what the API does not return (`network_ids` and others) and how to keep the VM in that case.
 - `tenant-iam` module and `virtfoundry_user` examples used role names with `_` and permissions with `*`, which the API refuses.
 
 ## [0.4.1] - 2026-10-07

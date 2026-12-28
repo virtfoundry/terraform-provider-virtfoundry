@@ -173,16 +173,19 @@ type APIKey struct {
 
 // VM is a VirtFoundry virtual machine.
 type VM struct {
-	ID                string `json:"id"`
-	TenantID          string `json:"tenant_id"`
-	Name              string `json:"name"`
-	DisplayName       string `json:"display_name"`
-	State             string `json:"state"`
-	ErrorMessage      string `json:"error_message"`
-	CPU               int    `json:"cpu"`
-	MemoryMi          int64  `json:"memory_mi"`
-	Image             string `json:"image"`
-	Template          string `json:"template"`
-	IP                string `json:"ip"`
-	ServiceOfferingID string `json:"service_offering_id"`
+	ID           string `json:"id"`
+	TenantID     string `json:"tenant_id"`
+	Name         string `json:"name"`
+	DisplayName  string `json:"display_name"`
+	State        string `json:"state"`
+	ErrorMessage string `json:"error_message"`
+	CPU          int    `json:"cpu"`
+	MemoryMi     int64  `json:"memory_mi"`
+	Image        string `json:"image"`
+	Template     string `json:"template"`
+	IP           string `json:"ip"`
+	// With operator reconcile these are names of the referenced objects, not IDs.
+	ServiceOfferingID string   `json:"service_offering_id"`
+	TemplateRef       string   `json:"template_ref"`
+	SSHKeyRefs        []string `json:"ssh_key_refs"`
 }

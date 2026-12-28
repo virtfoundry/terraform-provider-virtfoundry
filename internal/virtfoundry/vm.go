@@ -22,7 +22,6 @@ type DeployVMInput struct {
 	SecurityGroupIDs  []string `json:"security_group_ids,omitempty"`
 	SSHKeyID          string   `json:"ssh_key_id,omitempty"`
 	DataVolumeID      string   `json:"data_volume_id,omitempty"`
-	ExposeSSH         bool     `json:"expose_ssh,omitempty"`
 }
 
 type vmNameRequest struct {

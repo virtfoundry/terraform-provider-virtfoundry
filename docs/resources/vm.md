@@ -49,7 +49,7 @@ resource "virtfoundry_vm" "web" {
 | `security_group_ids` | List(String) | no | Security group UUIDs. Required when `public_ip = true`. VirtFoundry does not enforce security groups on VM networks yet. With operator reconcile (the default), versions after 0.13 refuse them with HTTP 400; earlier versions ignore them. Removing the attribute from an existing VM keeps the VM (provider versions after 0.4.1; older ones recreate it). |
 | `ssh_key_id` | String | no* | SSH key UUID for cloud-init. *Required for Linux unless the API receives `cloud_init_password` (not exposed as a provider attribute — prefer SSH keys). |
 | `data_volume_id` | String | no | Extra data volume UUID. |
-| `expose_ssh` | Boolean | no | Expose SSH via NodePort on the cluster. |
+| `expose_ssh` | Boolean | no | Expose SSH via NodePort on the cluster, once the VM has an IP. If it fails when the VM is created (for example, the port is in use), the VM is kept, apply shows a warning and a later apply tries again. |
 | `ssh_node_port` | Number | no | NodePort for SSH. Assigned by Kubernetes when omitted. Setting or changing it forces replacement. |
 | `desired_state` | String | no | `running` or `stopped`. Default: `running`. Removing it from a stopped VM starts the VM. |
 | `tenant_id` | String | no | Tenant UUID. Defaults to provider `tenant_id`. |
@@ -66,11 +66,29 @@ resource "virtfoundry_vm" "web" {
 | `ssh_node_port` | NodePort in use, also when it was assigned by Kubernetes. |
 | `ssh_exposed` | Whether SSH NodePort exposure is active. |
 
+## Failed creation
+
+If a step after the creation fails (for example, the VM does not start in 15 minutes), the VM stays in the state as tainted and the next apply replaces it. To keep the VM, run `terraform untaint virtfoundry_vm.web` before the next apply.
+
 ## Import
 
 ```shell
-terraform import virtfoundry_vm.web <tenant_id>/<name>
-terraform import virtfoundry_vm.web <name>   # when provider tenant_id is set
+terraform import virtfoundry_vm.web <name>               # when the provider sets tenant_id
+terraform import virtfoundry_vm.web <tenant_id>/<name>   # when the resource sets tenant_id
 ```
+
+Use the form that matches the configuration: a `tenant_id` that is only in the state, or only in the configuration, plans a replacement.
+
+Import reads `template_id`, `service_offering_id` and `ssh_key_id` as UUIDs (provider versions after 0.4.1). Set the same values in the configuration, because a different or missing value plans a replacement. This includes an offering name such as `small` instead of its UUID. Run `terraform plan` before the first apply and check that it does not replace the VM.
+
+The API does not return `network_ids`, `security_group_ids`, `public_ip` and `data_volume_id`, nor `ssh_key_id` without operator reconcile. If the configuration sets one of them, keep the VM with:
+
+```hcl
+lifecycle {
+  ignore_changes = [network_ids]
+}
+```
+
+With `expose_ssh = true` in the configuration, the first plan shows an in-place update.
 
 Import sets `desired_state` to `running`, whatever the current power state is. To keep an imported VM stopped, set `desired_state = "stopped"`.
