@@ -29,7 +29,7 @@ resource "virtfoundry_vm" "web" {
   name                = "web-01"
   display_name        = "Web server"
   template_id         = var.template_id
-  service_offering_id = one([for o in data.virtfoundry_service_offerings.catalog.offerings : o.id if o.name == "small"])
+  service_offering_id = [for o in data.virtfoundry_service_offerings.catalog.offerings : o.id if o.name == "small"][0]
   ssh_key_id          = virtfoundry_ssh_key.web.id
   desired_state       = "running"
 }

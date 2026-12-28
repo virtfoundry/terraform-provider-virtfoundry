@@ -34,7 +34,7 @@ data "virtfoundry_service_offerings" "catalog" {}
 resource "virtfoundry_vm" "web" {
   name                = "web-01"
   template_id         = var.template_id
-  service_offering_id = one([for o in data.virtfoundry_service_offerings.catalog.offerings : o.id if o.name == "small"])
+  service_offering_id = [for o in data.virtfoundry_service_offerings.catalog.offerings : o.id if o.name == "small"][0]
   ssh_key_id          = var.ssh_key_id
   desired_state       = "running"
 }

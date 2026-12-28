@@ -16,7 +16,7 @@ data "virtfoundry_service_offerings" "catalog" {}
 
 locals {
   # virtfoundry_vm.service_offering_id takes the UUID, not the name
-  small_id = one([for o in data.virtfoundry_service_offerings.catalog.offerings : o.id if o.name == "small"])
+  small_id = [for o in data.virtfoundry_service_offerings.catalog.offerings : o.id if o.name == "small"][0]
 }
 ```
 

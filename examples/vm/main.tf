@@ -36,7 +36,7 @@ resource "virtfoundry_vm" "test" {
   name                = var.vm_name
   display_name        = "Terraform test VM"
   template_id         = var.template_id
-  service_offering_id = one([for o in data.virtfoundry_service_offerings.catalog.offerings : o.id if o.name == var.service_offering_name])
+  service_offering_id = [for o in data.virtfoundry_service_offerings.catalog.offerings : o.id if o.name == var.service_offering_name][0]
   ssh_key_id          = virtfoundry_ssh_key.vm.id
   desired_state       = "running"
 }
