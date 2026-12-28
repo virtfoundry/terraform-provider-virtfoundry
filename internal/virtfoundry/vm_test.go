@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/virtfoundry/terraform-provider-virtfoundry/internal/virtfoundry"
 )
@@ -89,5 +90,27 @@ func TestStateMatches(t *testing.T) {
 		if virtfoundry.StateMatches(tc.actual, tc.want) != tc.ok {
 			t.Fatalf("%s/%s", tc.actual, tc.want)
 		}
+	}
+}
+
+func TestWaitForVMDeleted(t *testing.T) {
+	calls := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		calls++
+		if calls == 1 { // still being deleted
+			_, _ = w.Write([]byte(`{"vm":{"name":"web","state":"Running"}}`))
+			return
+		}
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = w.Write([]byte(`{"error":"vm not found"}`))
+	}))
+	defer srv.Close()
+	c, err := virtfoundry.NewClient(context.Background(), srv.URL, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.SetAPIKey("vfd_live_test")
+	if err := c.WaitForVMDeleted(context.Background(), "t1", "web", time.Minute); err != nil || calls != 2 {
+		t.Fatalf("err = %v after %d calls, want nil after 2", err, calls)
 	}
 }

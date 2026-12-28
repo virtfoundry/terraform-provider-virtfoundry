@@ -410,6 +410,11 @@ func (r *vmResource) Delete(ctx context.Context, req resource.DeleteRequest, res
 			return
 		}
 		resp.Diagnostics.AddError("Delete VM failed", err.Error())
+		return
+	}
+	// A replacement creates a VM with the same name right after this.
+	if err := r.client.WaitForVMDeleted(ctx, tenantID, state.Name.ValueString(), 5*time.Minute); err != nil {
+		resp.Diagnostics.AddError("Wait for VM deletion failed", err.Error())
 	}
 }
 
