@@ -15,7 +15,6 @@ Manages a virtual machine in a VirtFoundry tenant. VMs are backed by KubeVirt an
 
 ```hcl
 data "virtfoundry_service_offerings" "catalog" {}
-data "virtfoundry_vm_templates" "catalog" {}
 
 resource "tls_private_key" "web" {
   algorithm = "ED25519"
@@ -30,7 +29,7 @@ resource "virtfoundry_vm" "web" {
   name                = "web-01"
   display_name        = "Web server"
   template_id         = var.template_id
-  service_offering_id = "small"
+  service_offering_id = one([for o in data.virtfoundry_service_offerings.catalog.offerings : o.id if o.name == "small"])
   ssh_key_id          = virtfoundry_ssh_key.web.id
   desired_state       = "running"
 }
@@ -43,7 +42,7 @@ resource "virtfoundry_vm" "web" {
 | `name` | String | yes | VM name (slug) within the tenant namespace. Forces replacement. |
 | `display_name` | String | no | Human-readable name. Optional and computed: defaults to the VM name. |
 | `template_id` | String | no | VM template UUID. Forces replacement. |
-| `service_offering_id` | String | no | Service offering UUID or name (e.g. `small`). Forces replacement. |
+| `service_offering_id` | String | no | Service offering UUID. Names such as `small` are not accepted: look the UUID up with [`virtfoundry_service_offerings`](../data-sources/service_offerings.md). Forces replacement. |
 | `public_ip` | Boolean | no | Attach shared public network (requires `security_group_ids`). Refused with HTTP 400 with operator reconcile (the default). |
 | `network_ids` | List(String) | no | Private network UUIDs. Default VPC subnet is used when omitted. |
 | `security_group_ids` | List(String) | no | Security group UUIDs. Required when `public_ip = true`. VirtFoundry does not enforce security groups on VM networks yet. With operator reconcile (the default), versions after 0.13 refuse them with HTTP 400; earlier versions ignore them. Removing the attribute from an existing VM keeps the VM (provider versions after 0.4.1; older ones recreate it). |

@@ -43,12 +43,11 @@ Deploy a VM on the default private network:
 
 ```hcl
 data "virtfoundry_service_offerings" "catalog" {}
-data "virtfoundry_vm_templates" "catalog" {}
 
 resource "virtfoundry_vm" "web" {
   name                = "web-01"
   template_id         = var.template_id
-  service_offering_id = "small"
+  service_offering_id = one([for o in data.virtfoundry_service_offerings.catalog.offerings : o.id if o.name == "small"])
   ssh_key_id          = var.ssh_key_id
   desired_state       = "running"
 }

@@ -103,7 +103,7 @@ func (r *vmResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *r
 			},
 			"service_offering_id": schema.StringAttribute{
 				Optional:            true,
-				MarkdownDescription: "Service offering UUID or name (e.g. `small`).",
+				MarkdownDescription: "Service offering UUID. Names are not accepted: look the UUID up with the `virtfoundry_service_offerings` data source.",
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.RequiresReplace(),
 				},

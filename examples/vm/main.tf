@@ -20,6 +20,8 @@ provider "virtfoundry" {
   tenant_id = var.tenant_id
 }
 
+data "virtfoundry_service_offerings" "catalog" {}
+
 # Linux VMs require ssh_key_id (or cloud_init_password via the API). Prefer an SSH key.
 resource "tls_private_key" "vm" {
   algorithm = "ED25519"
@@ -34,7 +36,7 @@ resource "virtfoundry_vm" "test" {
   name                = var.vm_name
   display_name        = "Terraform test VM"
   template_id         = var.template_id
-  service_offering_id = var.service_offering_id
+  service_offering_id = one([for o in data.virtfoundry_service_offerings.catalog.offerings : o.id if o.name == var.service_offering_name])
   ssh_key_id          = virtfoundry_ssh_key.vm.id
   desired_state       = "running"
 }
