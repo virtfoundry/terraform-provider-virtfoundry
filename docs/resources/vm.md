@@ -45,7 +45,7 @@ resource "virtfoundry_vm" "web" {
 | `service_offering_id` | String | no | Service offering UUID. Names such as `small` are not accepted: look the UUID up with [`virtfoundry_service_offerings`](../data-sources/service_offerings.md). Forces replacement. |
 | `public_ip` | Boolean | no | Attach shared public network (requires `security_group_ids`). Refused with HTTP 400 with operator reconcile (the default). |
 | `network_ids` | List(String) | no | Private network UUIDs. Default VPC subnet is used when omitted. |
-| `security_group_ids` | List(String) | no | Security group UUIDs. Required when `public_ip = true`. VirtFoundry does not enforce security groups on VM networks yet. With operator reconcile (the default), versions after 0.13 refuse them with HTTP 400; earlier versions ignore them. Removing the attribute from an existing VM keeps the VM (provider versions after 0.4.1; older ones recreate it). |
+| `security_group_ids` | List(String) | no | Security group UUIDs. Required when `public_ip = true`. VirtFoundry does not enforce security groups on VM networks yet. With operator reconcile (the default), versions after 0.13 refuse them with HTTP 400; earlier versions ignore them. Removing the attribute from an existing VM keeps the VM (provider 0.5.0 and newer; older ones recreate it). |
 | `ssh_key_id` | String | no* | SSH key UUID for cloud-init. *Required for Linux unless the API receives `cloud_init_password` (not exposed as a provider attribute — prefer SSH keys). |
 | `data_volume_id` | String | no | Extra data volume UUID. |
 | `expose_ssh` | Boolean | no | Expose SSH via NodePort on the cluster, once the VM has an IP. If it fails when the VM is created (for example, the port is in use), the VM is kept, apply shows a warning and a later apply tries again. |
@@ -78,7 +78,7 @@ terraform import virtfoundry_vm.web <tenant_id>/<name>   # when the resource set
 
 Use the form that matches the configuration: a `tenant_id` that is only in the state, or only in the configuration, plans a replacement.
 
-Import reads `template_id`, `service_offering_id` and `ssh_key_id` as UUIDs (provider versions after 0.4.1). Set the same values in the configuration, because a different or missing value plans a replacement. This includes an offering name such as `small` instead of its UUID. Run `terraform plan` before the first apply and check that it does not replace the VM.
+Import reads `template_id`, `service_offering_id` and `ssh_key_id` as UUIDs (provider 0.5.0 and newer). Set the same values in the configuration, because a different or missing value plans a replacement. This includes an offering name such as `small` instead of its UUID. Run `terraform plan` before the first apply and check that it does not replace the VM.
 
 The API does not return `network_ids`, `security_group_ids`, `public_ip` and `data_volume_id`, nor `ssh_key_id` without operator reconcile. If the configuration sets one of them, keep the VM with:
 
