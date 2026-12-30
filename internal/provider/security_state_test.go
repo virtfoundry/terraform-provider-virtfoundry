@@ -368,3 +368,21 @@ func TestAPIKeyScopesRequiredAndUserIDComputed(t *testing.T) {
 		t.Fatal("expires_in_days should have a Default (90 days)")
 	}
 }
+
+// The API stores public keys without the comment.
+func TestSSHKeyToModelKeepsConfiguredPublicKey(t *testing.T) {
+	t.Parallel()
+	const stored = "ssh-ed25519 AAAAkey"
+	for _, tc := range []struct{ name, cfg, want string }{
+		{"comment", "ssh-ed25519 AAAAkey me@host", "ssh-ed25519 AAAAkey me@host"},
+		{"comment with spaces and newline", "ssh-ed25519 AAAAkey my laptop\n", "ssh-ed25519 AAAAkey my laptop\n"},
+		{"other key", "ssh-ed25519 AAAAother me@host", stored},
+		{"options", "no-pty ssh-ed25519 AAAAkey", stored},
+		{"two keys", "ssh-ed25519 AAAAkey a\nssh-ed25519 AAAAother b", stored},
+	} {
+		out := sshKeyToModel(&virtfoundry.SSHKey{PublicKey: stored}, sshKeyModel{PublicKey: types.StringValue(tc.cfg)}, "")
+		if got := out.PublicKey.ValueString(); got != tc.want {
+			t.Errorf("%s: got %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}
