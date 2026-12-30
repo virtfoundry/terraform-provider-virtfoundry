@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `virtfoundry_ssh_key`: a `public_key` with a comment, such as the content of `~/.ssh/id_ed25519.pub`, failed with "inconsistent result after apply", so a VM that uses the key was not created.
 - `virtfoundry_vm`: omitting `desired_state` failed with "Provider produced inconsistent result after apply" and left the VM tainted, so the next apply recreated it. It now defaults to `running`. To keep a VM already tainted by this bug, run `terraform untaint` before the next apply.
 - `virtfoundry_vm`: creating with `desired_state = "stopped"` waited 15 minutes and failed, because the VM was never stopped. Any other value than `running` or `stopped` is now refused before the VM is created.
 - `virtfoundry_vm`: when the API could not return the SSH details at creation, apply failed and left the VM tainted or out of the state.

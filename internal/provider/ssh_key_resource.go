@@ -179,12 +179,12 @@ func (r *sshKeyResource) ImportState(ctx context.Context, req resource.ImportSta
 }
 
 func sshKeyToModel(k *virtfoundry.SSHKey, cfg sshKeyModel, privateKey string) sshKeyModel {
-	// Prefer config/plan public_key when it equals the API value ignoring
-	// surrounding whitespace (tls_private_key often appends a trailing \n).
+	// Prefer config/plan public_key when it is the same key as the API value,
+	// which has no comment and no surrounding whitespace.
 	publicKey := strings.TrimSpace(k.PublicKey)
 	if !cfg.PublicKey.IsNull() && !cfg.PublicKey.IsUnknown() {
 		cfgKey := cfg.PublicKey.ValueString()
-		if strings.TrimSpace(cfgKey) == publicKey {
+		if samePublicKey(cfgKey, publicKey) {
 			publicKey = cfgKey
 		}
 	}
@@ -205,4 +205,15 @@ func sshKeyToModel(k *virtfoundry.SSHKey, cfg sshKeyModel, privateKey string) ss
 		out.TenantID = cfg.TenantID
 	}
 	return out
+}
+
+// samePublicKey reports whether line is the stored key, ignoring its comment.
+// Options and extra lines are not ignored: the API drops them.
+func samePublicKey(line, stored string) bool {
+	line = strings.TrimSpace(line)
+	if line == stored {
+		return true
+	}
+	f := strings.Fields(line)
+	return len(f) > 2 && !strings.Contains(line, "\n") && f[0]+" "+f[1] == stored
 }
