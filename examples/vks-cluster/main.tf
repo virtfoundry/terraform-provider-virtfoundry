@@ -4,7 +4,7 @@ terraform {
   required_providers {
     virtfoundry = {
       source  = "virtfoundry/virtfoundry"
-      version = "~> 0.4"
+      version = "~> 0.5"
     }
     tls = {
       source  = "hashicorp/tls"

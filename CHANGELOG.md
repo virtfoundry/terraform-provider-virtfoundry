@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-30
+
+### Upgrade notes
+
+- `virtfoundry_tenant` and the `tenant` module need `slug`. A configuration without it now fails at plan; the API always refused it.
+- `terraform import` of a `virtfoundry_vm` reads more attributes. Check the plan after an import: a configuration that leaves out a value the VM has now plans a replacement.
+- Upgrade the provider before VirtFoundry 0.14. With 0.4.1, removing `security_group_ids` recreates the VM, and replacing a VM can fail with HTTP 409.
+
 ### Fixed
 
 - `virtfoundry_ssh_key`: a `public_key` with a comment, such as the content of `~/.ssh/id_ed25519.pub`, failed with "inconsistent result after apply", so a VM that uses the key was not created.
@@ -16,13 +24,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `virtfoundry_vm`: `expose_ssh = true` without `ssh_node_port` failed with "inconsistent result after apply", and the next apply recreated the VM.
 - `virtfoundry_vm`: `expose_ssh = true` at creation did not expose SSH with operator reconcile (the VirtFoundry default), and later applies did not notice. Without operator reconcile, `ssh_node_port` was ignored at creation and left the VM tainted. SSH is now exposed after the VM starts, with the configured port. If that fails, the VM is kept, apply shows a warning and a later apply tries again. This also repairs VMs created by earlier versions, with an in-place update.
 - `virtfoundry_vm`: when a step after the creation failed (waiting for the VM, stopping it), the VM existed in VirtFoundry but not in the state. It is now saved as tainted, so the next apply replaces it; run `terraform untaint` first to keep it.
-- `virtfoundry_vm`: destroying waits until the VM is gone. A replacement reused the name while the old VM was still being deleted, so the new VM could be lost, or refused with HTTP 409 by VirtFoundry versions after 0.13.
+- `virtfoundry_vm`: destroying waits until the VM is gone. A replacement reused the name while the old VM was still being deleted, so the new VM could be lost, or refused with HTTP 409 by VirtFoundry 0.14 and newer.
 - `virtfoundry_vm`: `terraform import` now reads `template_id`, `service_offering_id` and `ssh_key_id`. A configuration that sets them planned a replacement of the imported VM. A configuration that leaves out a value the VM has now plans a replacement instead.
 - `tenant-iam` module: any configuration with `users` failed at plan with "Invalid for_each argument", because the sensitive `users` map was used as `for_each`.
 - `virtfoundry_user`: omitting `role_id` or `state` failed with "Provider produced inconsistent result after apply" and left the user tainted. Both, and `email`, are now optional and computed.
 - `virtfoundry_user`: changing `role_name` had no effect on the user, and `state = "disabled"` was ignored at creation.
 - `virtfoundry_role`: removing all `permissions` did not revoke them.
-- `virtfoundry_security_group`: removing all `rule` blocks or the `description` did not clear them (removing all rules also needs a VirtFoundry version newer than 0.13), and a rule without ports (`icmp`) failed with "inconsistent result after apply".
+- `virtfoundry_security_group`: removing all `rule` blocks or the `description` did not clear them (removing all rules also needs VirtFoundry 0.14 or newer), and a rule without ports (`icmp`) failed with "inconsistent result after apply".
 - `virtfoundry_security_group`: a group without `rule` blocks failed with "inconsistent result after apply", because the API adds default rules. It is now created with no rules.
 - `virtfoundry_vm_template`: omitting `display_name`, `source_type` or `os_type` failed with "inconsistent result after apply".
 - `virtfoundry_role`: a role without `permissions` failed with "Value Conversion Error".
@@ -32,7 +40,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Documentation
 
-- `virtfoundry_vm`: `security_group_ids` is documented as not enforced on VM networks yet. VirtFoundry versions after 0.13 refuse it with HTTP 400, and `public_ip` is refused already, so the `vm` and `full-stack` examples no longer set them.
+- `virtfoundry_vm`: `security_group_ids` is documented as not enforced on VM networks yet. VirtFoundry 0.14 and newer refuse it with HTTP 400, and `public_ip` is refused already, so the `vm` and `full-stack` examples no longer set them.
 - `virtfoundry_vm`: `service_offering_id` takes the UUID only. The docs and examples used the name (`small`), which VirtFoundry 0.13 and later refuse with HTTP 400; earlier versions ignored it and created a VM with 1 vCPU and 1024 MiB. They now look the UUID up, and the `vm` example takes `service_offering_name` instead of `service_offering_id`. A name that does not exist fails the plan.
 - `virtfoundry_vm`: the import section lists what the API does not return (`network_ids` and others) and how to keep the VM in that case.
 - `tenant-iam` module and `virtfoundry_user` examples used role names with `_` and permissions with `*`, which the API refuses.
@@ -112,6 +120,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Initial Terraform Registry release
 - `virtfoundry_vm` resource
 
+[Unreleased]: https://github.com/virtfoundry/terraform-provider-virtfoundry/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/virtfoundry/terraform-provider-virtfoundry/compare/v0.4.1...v0.5.0
+[0.4.1]: https://github.com/virtfoundry/terraform-provider-virtfoundry/compare/v0.4.0...v0.4.1
+[0.4.0]: https://github.com/virtfoundry/terraform-provider-virtfoundry/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/virtfoundry/terraform-provider-virtfoundry/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/virtfoundry/terraform-provider-virtfoundry/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/virtfoundry/terraform-provider-virtfoundry/compare/v0.1.0...v0.2.0
